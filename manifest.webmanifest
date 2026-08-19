@@ -1,0 +1,10 @@
+{
+  "name": "JARVIS Mobile Beta",
+  "short_name": "JARVIS",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#050a12",
+  "theme_color": "#050a12",
+  "lang": "it",
+  "description": "JARVIS Adaptive AI Mobile Beta"
+}

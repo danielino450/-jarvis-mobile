@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#050a12">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="JARVIS">
+<link rel="manifest" href="manifest.webmanifest">
+<title>JARVIS Mobile Beta</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#050a12;color:#eef6ff;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display",Arial,sans-serif}
+.app{min-height:100vh;display:flex;flex-direction:column;padding:env(safe-area-inset-top) 14px env(safe-area-inset-bottom)}
+header{text-align:center;padding:18px 0 12px}
+h1{margin:0;font-size:34px;letter-spacing:8px}
+.sub{font-size:10px;letter-spacing:3px;opacity:.6;margin-top:4px}
+.status{display:flex;justify-content:space-between;align-items:center;padding:12px 14px;border:1px solid #1d2a3c;border-radius:16px;background:#0b1220}
+.dot{color:#4ade80}.small{font-size:12px;opacity:.75}
+#chat{flex:1;overflow:auto;padding:12px 0 10px;min-height:55vh}
+.msg{max-width:86%;padding:12px 14px;margin:8px 0;border-radius:16px;white-space:pre-wrap;line-height:1.35}
+.ai{background:#111b2a;border:1px solid #1c2a3e}.me{background:#17304e;margin-left:auto}
+.tools{display:flex;gap:8px;overflow:auto;padding:7px 0}
+button{border:1px solid #26364d;background:#101a29;color:#eef6ff;border-radius:13px;padding:11px 13px;font-weight:600}
+button:active{transform:scale(.98)}
+.composer{display:flex;gap:8px;padding:8px 0 12px}
+input{flex:1;min-width:0;border:1px solid #26364d;background:#0b1220;color:#fff;border-radius:14px;padding:13px;font-size:16px;outline:none}
+#send{width:50px}
+#cameraInput{display:none}
+.panel{display:none;position:fixed;inset:0;background:#050a12;padding:env(safe-area-inset-top) 14px env(safe-area-inset-bottom);z-index:10}
+.panel.open{display:block}
+.panel h2{margin-top:20px}
+.card{background:#0c1523;border:1px solid #1e2c40;border-radius:15px;padding:14px;margin:10px 0}
+pre{white-space:pre-wrap;word-break:break-word}
+</style>
+</head>
+<body>
+<div class="app">
+<header><h1>JARVIS</h1><div class="sub">ADAPTIVE AI • MOBILE BETA</div></header>
+
+<div class="status">
+  <div><span class="dot">●</span> <b id="mode">OFFLINE</b><div class="small">iPhone Adaptive</div></div>
+  <div id="state">READY</div>
+</div>
+
+<div id="chat"></div>
+
+<div class="tools">
+  <button onclick="startVoice()">🎙️ Voce</button>
+  <button onclick="document.getElementById('cameraInput').click()">📷 Visione</button>
+  <button onclick="showMemory()">🧠 Memoria</button>
+  <button onclick="show3D()">🧊 3D</button>
+</div>
+
+<input id="cameraInput" type="file" accept="image/*" capture="environment">
+
+<div class="composer">
+  <input id="input" placeholder="Parla con JARVIS…" autocomplete="off">
+  <button id="send">➤</button>
+</div>
+</div>
+
+<div id="memoryPanel" class="panel">
+  <button onclick="closePanels()">← Indietro</button>
+  <h2>Memoria JARVIS</h2>
+  <div class="card"><button onclick="rememberCurrent()">+ Memorizza un testo</button> <button onclick="clearMemory()">Cancella memoria</button></div>
+  <pre id="memoryList"></pre>
+</div>
+
+<div id="threePanel" class="panel">
+  <button onclick="closePanels()">← Indietro</button>
+  <h2>JARVIS 3D</h2>
+  <div class="card">Visualizzatore 3D beta. Questa versione mobile prepara il modulo per modelli 3D e animazioni.</div>
+  <div class="card" style="height:50vh;display:grid;place-items:center">
+    <div style="font-size:100px">🧊</div>
+  </div>
+</div>
+
+<script>
+const chat=document.getElementById('chat'), input=document.getElementById('input');
+const KEY='jarvis_mobile_memory_v1';
+
+function add(text, me=false){
+ const d=document.createElement('div'); d.className='msg '+(me?'me':'ai'); d.textContent=text;
+ chat.appendChild(d); chat.scrollTop=chat.scrollHeight;
+}
+function localAI(t){
+ const l=t.toLowerCase();
+ if(l.includes('ciao')||l.includes('salve')) return 'Ciao. Sono JARVIS Mobile. Sto funzionando offline.';
+ if(l.includes('chi sei')) return 'Sono JARVIS Adaptive AI Mobile Beta: modalità offline, memoria locale, voce, visione e moduli estensibili.';
+ if(l.includes('ora')) return 'Sono le '+new Date().toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'})+'.';
+ if(l.includes('data')) return 'Oggi è '+new Date().toLocaleDateString('it-IT',{dateStyle:'full'})+'.';
+ if(l.startsWith('ricorda ')){ const x=t.slice(8).trim(); if(x) remember(x); return 'Memorizzato localmente.'; }
+ return 'Ricevuto: “'+t+'”. Sono in modalità OFFLINE. Posso continuare a funzionare senza Internet; per un LLM avanzato on-device serve il motore locale nativo della versione iOS.';
+}
+function send(){
+ const t=input.value.trim(); if(!t)return;
+ input.value=''; add(t,true); document.getElementById('state').textContent='THINKING';
+ setTimeout(()=>{add(localAI(t));document.getElementById('state').textContent='READY'},180);
+}
+document.getElementById('send').onclick=send;
+input.addEventListener('keydown',e=>{if(e.key==='Enter')send()});
+
+function getMem(){return JSON.parse(localStorage.getItem(KEY)||'[]')}
+function saveMem(a){localStorage.setItem(KEY,JSON.stringify(a))}
+function remember(x){let a=getMem();a.push({text:x,date:new Date().toISOString()});saveMem(a)}
+function rememberCurrent(){const x=prompt('Cosa devo ricordare?');if(x){remember(x);renderMem()}}
+function clearMemory(){localStorage.removeItem(KEY);renderMem()}
+function renderMem(){document.getElementById('memoryList').textContent=getMem().map((x,i)=>(i+1)+'. '+x.text).join('\n')||'Memoria vuota.'}
+function showMemory(){document.getElementById('memoryPanel').classList.add('open');renderMem()}
+function show3D(){document.getElementById('threePanel').classList.add('open')}
+function closePanels(){document.querySelectorAll('.panel').forEach(x=>x.classList.remove('open'))}
+
+function startVoice(){
+ const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(!SR){add('Il riconoscimento vocale non è disponibile in questo browser.');return}
+ const r=new SR(); r.lang='it-IT'; r.interimResults=false;
+ document.getElementById('state').textContent='LISTENING';
+ r.onresult=e=>{input.value=e.results[0][0].transcript;send()};
+ r.onerror=()=>document.getElementById('state').textContent='READY';
+ r.onend=()=>document.getElementById('state').textContent='READY';
+ r.start();
+}
+document.getElementById('cameraInput').onchange=e=>{
+ const f=e.target.files[0]; if(!f)return;
+ add('Immagine acquisita. Analisi visiva locale in preparazione…');
+};
+add('JARVIS: Sistema mobile avviato. Puoi aggiungerlo alla schermata Home.');
+if('serviceWorker' in navigator){navigator.serviceWorker.register('./sw.js').catch(()=>{});}\n</script>\n</body>
+</html>
